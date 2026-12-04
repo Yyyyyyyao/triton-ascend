@@ -39,6 +39,8 @@
 
 #include "TritonToLinalg/MemoryPointer.h"
 
+#include <optional>
+
 namespace LoadStoreConverter {
 
 using namespace mlir;
@@ -186,6 +188,7 @@ public:
 
 private:
   const MemoryPointerInfos &pointerInfos;
+  mutable std::optional<int64_t> nextPackedStoreId;
 };
 
 class ScalarAtomicRMWCanonicalizer

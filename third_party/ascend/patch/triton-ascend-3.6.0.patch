@@ -1481,7 +1481,7 @@ index 42bf7024f..0686d618f 100644
 +        val = self.cast(val, elt_ty)
 +
          # Treat `pointer_type<tl.int1>` as `pointer_type<tl.int8>`
-         if elt_ty == tl.int1:
+         if elt_ty == tl.int1 and not self._is_packed_bool_pointer(ptr):
              elt_ty = tl.int8
              ptr_ty = tl.pointer_type(elt_ty, ptr_ty.address_space)
              ptr = self.cast(ptr, ptr_ty)
@@ -1491,7 +1491,7 @@ index 42bf7024f..0686d618f 100644
 +            val = self.cast(val, elt_ty)
 
          # Build IR
-         if mask is None:
+         if self._is_packed_bool_pointer(ptr):
 @@ -1481,7 +1591,10 @@ class TritonSemantic(Generic[TensorTy]):
              max_num_imprecise_acc: int, out_dtype: tl.dtype) -> TensorTy:
          assert lhs.type.is_block() and rhs.type.is_block()

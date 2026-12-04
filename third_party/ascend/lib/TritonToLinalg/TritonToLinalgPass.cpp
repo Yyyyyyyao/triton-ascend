@@ -27,6 +27,7 @@
 #include "TritonMemoryAccess/OpFoldResultUtils.h"
 #include "TritonToGraph/LayoutMemoryOptimization.h"
 #include "TritonToLinalg/MemoryPointer.h"
+#include "TritonToLinalg/PackedBool.h"
 #include "ascend/include/Dialect/TritonAscend/IR/TritonAscendDialect.h"
 #include "ascend/include/TritonToLinalg/ArgMinMaxConverter.h"
 #include "ascend/include/TritonToLinalg/CanonicalizeDebugLocationsPass.h"
@@ -1041,6 +1042,11 @@ void TritonToLinalgPass::convertTTFunc(triton::FuncOp func, const bool existDot,
   if (autoBlockifyAttr)
     funcFunc->setAttr("auto_blockify_size", autoBlockifyAttr);
 
+  // Scalar packed loops and their complete materialization must stay on one
+  // AIV. Preserve the guard when replacing the Triton function boundary.
+  if (auto scalarAccess = func->getAttr("hivm.packed_bool_scalar_access"))
+    funcFunc->setAttr("hivm.packed_bool_scalar_access", scalarAccess);
+
   auto &funcFuncBody = funcFunc.getBody();
   auto &funcBody = func.getBody();
 
@@ -2021,6 +2027,16 @@ void TritonToLinalgPass::runOnOperation() {
 
   auto moduleOp = getOperation();
 
+  if (failed(validatePackedBoolContracts(moduleOp, compileOn91095Flag))) {
+    signalPassFailure();
+    return;
+  }
+
+  if (failed(normalizePackedBoolPointerJoins(moduleOp))) {
+    signalPassFailure();
+    return;
+  }
+
   // Remember whether the input carries concrete source locations before
   // conversion creates helper operations with synthetic NameLocs. If Triton
   // intentionally omitted file/line/column information
@@ -2066,6 +2082,10 @@ void TritonToLinalgPass::runOnOperation() {
     return;
   }
   if (failed(convertMemoryAndPointers(moduleOp))) {
+    signalPassFailure();
+    return;
+  }
+  if (failed(finishPackedBoolContracts(moduleOp))) {
     signalPassFailure();
     return;
   }

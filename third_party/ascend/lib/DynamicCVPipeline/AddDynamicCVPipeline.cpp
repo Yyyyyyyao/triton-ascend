@@ -120,6 +120,13 @@ void AddDynamicCVPipelinePass::runOnOperation() {
     return;
   }
 
+  // Preserve volatile reads and scalar packed load/store transactions. Their
+  // complete private tensors cannot be asynchronously prefetched/ring-cached.
+  if (moduleOp->removeAttr("hivm.packed_bool_volatile")) {
+    CVPipeline::setFallbackAttr(moduleOp, CVPipeline::ERRCODE_IGNORED);
+    return;
+  }
+
   ScopedDiagnosticHandler handler(&getContext(), [&](Diagnostic &diag) {
     LLVM_DEBUG({
       // In debug mode, continue to other handlers, i.e. print to stderr
